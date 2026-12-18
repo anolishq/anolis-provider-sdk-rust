@@ -92,13 +92,13 @@ jobs:
         run: cargo check --locked --workspace --all-targets
 
   version-sync:
-    uses: anolishq/.github/.github/workflows/version-sync.yml@85a2efd745c03c7b7d4bc18ae6da7896f06ae9d8 # v3
+    uses: anolishq/.github/.github/workflows/version-sync.yml@0e1877df647942ad6a3b12ebbf94f983616b1dc5 # v3
 
   docs:
     name: Docs
     permissions:
       contents: read
-    uses: anolishq/.github/.github/workflows/docs-check.yml@85a2efd745c03c7b7d4bc18ae6da7896f06ae9d8 # v3
+    uses: anolishq/.github/.github/workflows/docs-check.yml@0e1877df647942ad6a3b12ebbf94f983616b1dc5 # v3
 
   ok:
     name: ok
@@ -110,6 +110,6 @@ jobs:
       - name: Evaluate job results
         run: |
           echo "Job results: ${{ toJSON(needs.*.result) }}"
-      - uses: anolishq/.github/.github/actions/require-needs-passed@85a2efd745c03c7b7d4bc18ae6da7896f06ae9d8 # v3
+      - uses: anolishq/.github/.github/actions/require-needs-passed@0e1877df647942ad6a3b12ebbf94f983616b1dc5 # v3
         with:
           results: ${{ join(needs.*.result, ' ') }}
