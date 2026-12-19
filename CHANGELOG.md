@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-19
+
 ### Added
 
 - `rust-version = "1.88"`: the SDK uses `let` chains, stable since Rust 1.88,
