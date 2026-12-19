@@ -164,7 +164,12 @@ fn run_args<P: Provider>(args: &[String]) -> u8 {
             return 0;
         }
         [flag] if flag == "--config-schema" => {
-            let envelope = json!({"config_schema_version": 1, "provider": name, "schema": config_schema::<P>()});
+            let envelope = json!({
+                "config_schema_version": 1,
+                "provider": name,
+                "provider_version": P::VERSION,
+                "schema": config_schema::<P>(),
+            });
             println!("{}", serde_json::to_string_pretty(&envelope).expect("a JSON value serializes"));
             return 0;
         }

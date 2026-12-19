@@ -64,6 +64,11 @@ fn config_schema_prints_the_envelope() {
     let envelope: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(envelope["config_schema_version"], 1);
     assert_eq!(envelope["provider"], "anolis-provider-reference");
+    // The workbench refuses to import an envelope without a version, or with a
+    // `$ref` (anolis-protocol#119).
+    let version = String::from_utf8(run(&["--version"]).stdout).unwrap();
+    assert_eq!(version.trim().rsplit(' ').next(), envelope["provider_version"].as_str());
+    assert!(!envelope.to_string().contains("$ref"), "{envelope}");
     assert_eq!(envelope["schema"]["$schema"], "https://json-schema.org/draft/2020-12/schema");
     assert_eq!(envelope["schema"]["additionalProperties"], false);
 }
