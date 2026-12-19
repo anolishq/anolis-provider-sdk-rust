@@ -146,7 +146,12 @@ pub trait Provider: Sized + Send + 'static {
 
     /// The JSON Schema (Draft 2020-12) for the config.
     fn config_schema() -> serde_json::Value {
-        schemars::schema_for!(Self::Config).to_value()
+        // Nested types are written inline: the workbench refuses a schema with `$ref`.
+        schemars::generate::SchemaSettings::draft2020_12()
+            .with(|settings| settings.inline_subschemas = true)
+            .into_generator()
+            .into_root_schema_for::<Self::Config>()
+            .to_value()
     }
 
     /// Refuse a config the schema accepts but this provider would not (a

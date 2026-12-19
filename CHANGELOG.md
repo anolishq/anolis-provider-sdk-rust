@@ -12,6 +12,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   so an older toolchain now stops with cargo's version message rather than
   `E0658`. CI checks the workspace on 1.88 itself.
 
+### Fixed
+
+- `--config-schema` writes `provider_version`, and a nested config type is
+  written inline rather than through `$ref`. The workbench refused to import a
+  provider's schema for either reason (anolishq/anolis-protocol#119).
+
 ## [0.1.1] — 2026-11-15
 
 ### Added
