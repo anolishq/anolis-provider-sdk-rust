@@ -235,7 +235,7 @@ and run:
 
 ```bash
 python3 -m venv .harness
-.harness/bin/pip install "anolis-protocol[conformance] @ https://github.com/anolishq/anolis-protocol/releases/download/v1.10.0/anolis_protocol-1.10.0-py3-none-any.whl"
+.harness/bin/pip install "anolis-protocol[conformance] @ https://github.com/anolishq/anolis-protocol/releases/download/v1.11.0/anolis_protocol-1.11.0-py3-none-any.whl"
 cargo build --release
 python3 scripts/conformance.py target/release/<your-provider> .harness/bin/anolis-adpp-conformance
 ```

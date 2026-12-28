@@ -16,7 +16,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  HARNESS_WHEEL: "anolis-protocol[conformance] @ https://github.com/anolishq/anolis-protocol/releases/download/v1.10.0/anolis_protocol-1.10.0-py3-none-any.whl"
+  HARNESS_WHEEL: "anolis-protocol[conformance] @ https://github.com/anolishq/anolis-protocol/releases/download/v1.11.0/anolis_protocol-1.11.0-py3-none-any.whl"
 
 jobs:
   check:
@@ -74,7 +74,7 @@ jobs:
         run: python -m pip install "$HARNESS_WHEEL"
       # The reference provider under the harness: an SDK change that breaks the
       # protocol fails here. No failures, and no skip beyond EXPECTED_SKIPS
-      # (none) in scripts/conformance.py.
+      # in scripts/conformance.py.
       - name: Conformance against the reference provider
         run: |
           cargo build --locked --example anolis-provider-reference

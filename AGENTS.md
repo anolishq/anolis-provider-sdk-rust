@@ -15,7 +15,8 @@
   `proto-check`, `version-sync` and the org docs check; the required status
   check is the **`ok`** job, which needs all of them. Never merge red.
 - `scripts/conformance.py` requires the harness to pass with no skips beyond
-  `EXPECTED_SKIPS`, which is empty.
+  `EXPECTED_SKIPS`: the tests of capability `will`, which the SDK does not
+  offer.
 
 ## Tooling
 
@@ -50,10 +51,11 @@
 - **`cargo test` does not always rebuild an example before running a filtered
   test.** `tests/cli.rs` builds the reference provider itself before running
   it; keep it that way, or a CLI test can pass against a stale binary.
-- **The harness cannot see side effects.** An expired deadline that ran the
-  function anyway still gets `CODE_DEADLINE_EXCEEDED` from the post-call check,
-  so the harness passes it. `tests/session.rs` checks the function was not
-  invoked; a rule like that needs a test here, not only the harness.
+- **The harness sees a side effect only where the manifest names one.** An
+  expired deadline that ran the function anyway still gets
+  `CODE_DEADLINE_EXCEEDED` from the post-call check; only the
+  `[deadline_probe]` in `config/conformance.toml` shows it. Any other rule
+  about side effects needs a test in `tests/session.rs`.
 
 ## External contribution policy
 

@@ -39,6 +39,7 @@ struct Toy {
     devices: Vec<Device>,
     calls: i64,
     level: i64,
+    starts: usize,
     stops: Arc<AtomicUsize>,
 }
 
@@ -57,6 +58,11 @@ impl Provider for Toy {
         } else {
             vec![HostRequirement::met("bus.access")]
         })
+    }
+
+    fn start(&mut self, _budget: Duration) -> Result<(), BoxError> {
+        self.starts += 1;
+        Ok(())
     }
 
     fn devices(&self) -> &[Device] {
@@ -270,4 +276,14 @@ fn serve_stops_the_provider_on_a_framing_error_too() {
 fn provider_errors_keep_their_code_and_details() {
     let err = ProviderError::new(StatusCode::Unavailable, "gone").detail("bus", "i2c-1");
     assert_eq!(err.details["bus"], "i2c-1");
+}
+
+#[test]
+fn set_will_and_heartbeat_are_unimplemented_and_start_nothing() {
+    let mut s = session();
+    for payload in [Req::SetWill(proto::SetWillRequest::default()), Req::Heartbeat(proto::HeartbeatRequest::default())]
+    {
+        assert_eq!(code(&s.handle(request(payload))), Code::Unimplemented);
+    }
+    assert_eq!(s.provider().starts, 0);
 }

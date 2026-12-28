@@ -20,7 +20,9 @@ message CallRequest {
   // Optional idempotency key. If honored, repeated calls with the same key
   // are treated as safe retries.
   string idempotency_key = 5;
-  // Optional deadline for this call. Provider SHOULD respect it.
+  // Optional deadline for this call. An L2 provider that advertises Hello
+  // metadata supports_deadlines="true" MUST honor it as semantics.md section
+  // 8.4 defines. Any other provider MAY ignore it.
   google.protobuf.Timestamp deadline = 6;
 }
 

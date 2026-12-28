@@ -89,7 +89,9 @@ pub struct CallRequest {
     /// are treated as safe retries.
     #[prost(string, tag = "5")]
     pub idempotency_key: ::prost::alloc::string::String,
-    /// Optional deadline for this call. Provider SHOULD respect it.
+    /// Optional deadline for this call. An L2 provider that advertises Hello
+    /// metadata supports_deadlines="true" MUST honor it as semantics.md section
+    /// 8.4 defines. Any other provider MAY ignore it.
     #[prost(message, optional, tag = "6")]
     pub deadline: ::core::option::Option<::prost_types::Timestamp>,
 }
@@ -735,6 +737,407 @@ pub mod signal_value {
         }
     }
 }
+/// SetWillRequest installs the session's will and raises its regime.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SetWillRequest {
+    /// Chosen by the runtime; never falls on a session.
+    #[prost(uint64, tag = "1")]
+    pub generation: u64,
+    /// 0: no heartbeat. The will runs only on EOF without a release, and a
+    /// SIGTERM waits for stdin with no time limit.
+    #[prost(uint32, tag = "2")]
+    pub heartbeat_timeout_ms: u32,
+    /// Run in order. Delays do not decrease along the list.
+    #[prost(message, repeated, tag = "3")]
+    pub calls: ::prost::alloc::vec::Vec<WillCall>,
+    /// OBSERVE: silence is timed and reported, nothing else. ENFORCE: the will
+    /// is armed. LEGACY is not sent: it is where every session starts.
+    #[prost(enumeration = "Regime", tag = "4")]
+    pub regime: i32,
+}
+/// WillCall is one call of a will or a stop plan.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WillCall {
+    /// Time from the start of the episode to this call. 0 runs it at once.
+    #[prost(uint32, tag = "1")]
+    pub delay_ms: u32,
+    /// Time after which the call's outcome is reported unknown. The runtime
+    /// always sets it.
+    #[prost(uint32, tag = "2")]
+    pub budget_ms: u32,
+    /// `deadline` and `idempotency_key` must be unset.
+    #[prost(message, optional, tag = "3")]
+    pub call: ::core::option::Option<CallRequest>,
+}
+/// SetWillResponse acknowledges an accepted SetWillRequest.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetWillResponse {}
+/// HeartbeatRequest tells the provider its controller is making progress.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct HeartbeatRequest {}
+/// HeartbeatResponse reports the session's controller-loss state.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct HeartbeatResponse {
+    /// The session's state. SESSION_STATE_LEGACY in the legacy and observe
+    /// regimes.
+    #[prost(enumeration = "SessionState", tag = "1")]
+    pub state: i32,
+    /// The session's regime.
+    #[prost(enumeration = "Regime", tag = "2")]
+    pub regime: i32,
+    /// The generation of the last accepted SetWillRequest; 0 before one.
+    #[prost(uint64, tag = "3")]
+    pub generation: u64,
+    /// The newest revision of the open episode, or of an observe-regime loss.
+    #[prost(message, optional, tag = "4")]
+    pub report: ::core::option::Option<EpisodeReport>,
+    /// The provider's stop revision when this reply was made.
+    #[prost(uint64, tag = "5")]
+    pub stop_revision: u64,
+    /// Set while a hold pauses every write.
+    #[prost(bool, tag = "6")]
+    pub held: bool,
+}
+/// EpisodeReport describes one controller-loss episode.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EpisodeReport {
+    /// Counts episodes on this session, from 1.
+    #[prost(uint64, tag = "1")]
+    pub episode: u64,
+    /// The generation of the will in force when the episode began.
+    #[prost(uint64, tag = "2")]
+    pub generation: u64,
+    /// What began the episode.
+    #[prost(enumeration = "episode_report::Cause", tag = "3")]
+    pub cause: i32,
+    /// How far the episode has run.
+    #[prost(enumeration = "episode_report::Disposition", tag = "4")]
+    pub disposition: i32,
+    /// Rises with each change to the report; the newest replaces the others.
+    #[prost(uint64, tag = "5")]
+    pub revision: u64,
+    /// For people and telemetry; `episode` identifies it.
+    #[prost(message, optional, tag = "6")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// One entry per will or stop call of the episode.
+    #[prost(message, repeated, tag = "7")]
+    pub outcomes: ::prost::alloc::vec::Vec<CallOutcome>,
+}
+/// Nested message and enum types in `EpisodeReport`.
+pub mod episode_report {
+    /// Cause is what began the episode.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Cause {
+        Unspecified = 0,
+        /// No heartbeat arrived within heartbeat_timeout_ms.
+        HeartbeatSilence = 1,
+        /// stdin ended without a release.
+        EofWithoutRelease = 2,
+        /// After SIGTERM, neither a release nor EOF arrived in time.
+        SigtermWaitExpired = 3,
+        /// A stop was accepted.
+        Stop = 4,
+    }
+    impl Cause {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "CAUSE_UNSPECIFIED",
+                Self::HeartbeatSilence => "CAUSE_HEARTBEAT_SILENCE",
+                Self::EofWithoutRelease => "CAUSE_EOF_WITHOUT_RELEASE",
+                Self::SigtermWaitExpired => "CAUSE_SIGTERM_WAIT_EXPIRED",
+                Self::Stop => "CAUSE_STOP",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "CAUSE_UNSPECIFIED" => Some(Self::Unspecified),
+                "CAUSE_HEARTBEAT_SILENCE" => Some(Self::HeartbeatSilence),
+                "CAUSE_EOF_WITHOUT_RELEASE" => Some(Self::EofWithoutRelease),
+                "CAUSE_SIGTERM_WAIT_EXPIRED" => Some(Self::SigtermWaitExpired),
+                "CAUSE_STOP" => Some(Self::Stop),
+                _ => None,
+            }
+        }
+    }
+    /// Disposition is how far the episode has run.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Disposition {
+        Unspecified = 0,
+        /// The loss ended before any call started.
+        Cancelled = 1,
+        /// Calls ran or may still run.
+        Executing = 2,
+        /// Every call has a final result and no handler runs.
+        Terminal = 3,
+    }
+    impl Disposition {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "DISPOSITION_UNSPECIFIED",
+                Self::Cancelled => "DISPOSITION_CANCELLED",
+                Self::Executing => "DISPOSITION_EXECUTING",
+                Self::Terminal => "DISPOSITION_TERMINAL",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "DISPOSITION_UNSPECIFIED" => Some(Self::Unspecified),
+                "DISPOSITION_CANCELLED" => Some(Self::Cancelled),
+                "DISPOSITION_EXECUTING" => Some(Self::Executing),
+                "DISPOSITION_TERMINAL" => Some(Self::Terminal),
+                _ => None,
+            }
+        }
+    }
+}
+/// CallOutcome reports one will or stop call of an episode.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CallOutcome {
+    /// Which list, and the call's position in it.
+    #[prost(enumeration = "call_outcome::Source", tag = "1")]
+    pub source: i32,
+    /// For SOURCE_STOP, the stop it came in; the index is within that stop.
+    #[prost(uint64, tag = "7")]
+    pub stop_id: u64,
+    /// The call's position in its list.
+    #[prost(uint32, tag = "2")]
+    pub index: u32,
+    /// What is known of the call.
+    #[prost(enumeration = "call_outcome::Result", tag = "3")]
+    pub result: i32,
+    /// True while the call's handler is still running.
+    #[prost(bool, tag = "4")]
+    pub running: bool,
+    /// The call's status, when it returned.
+    #[prost(message, optional, tag = "5")]
+    pub status: ::core::option::Option<Status>,
+    /// When the call started.
+    #[prost(message, optional, tag = "6")]
+    pub ran_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// Nested message and enum types in `CallOutcome`.
+pub mod call_outcome {
+    /// Source is which list a call came from.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Source {
+        Unspecified = 0,
+        /// The will.
+        Will = 1,
+        /// A stop plan.
+        Stop = 2,
+    }
+    impl Source {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "SOURCE_UNSPECIFIED",
+                Self::Will => "SOURCE_WILL",
+                Self::Stop => "SOURCE_STOP",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "SOURCE_UNSPECIFIED" => Some(Self::Unspecified),
+                "SOURCE_WILL" => Some(Self::Will),
+                "SOURCE_STOP" => Some(Self::Stop),
+                _ => None,
+            }
+        }
+    }
+    /// Result is what is known of the call.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Result {
+        Unspecified = 0,
+        /// Not started.
+        Pending = 1,
+        /// The call returned CODE_OK; not that the device reached a state.
+        Completed = 2,
+        /// The call returned an error; see status.
+        Failed = 3,
+        /// It outran its budget, or the provider ended.
+        Unknown = 4,
+        /// A heartbeat returned before it started.
+        Cancelled = 5,
+        /// A stop came first.
+        Superseded = 6,
+    }
+    impl Result {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "RESULT_UNSPECIFIED",
+                Self::Pending => "RESULT_PENDING",
+                Self::Completed => "RESULT_COMPLETED",
+                Self::Failed => "RESULT_FAILED",
+                Self::Unknown => "RESULT_UNKNOWN",
+                Self::Cancelled => "RESULT_CANCELLED",
+                Self::Superseded => "RESULT_SUPERSEDED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "RESULT_UNSPECIFIED" => Some(Self::Unspecified),
+                "RESULT_PENDING" => Some(Self::Pending),
+                "RESULT_COMPLETED" => Some(Self::Completed),
+                "RESULT_FAILED" => Some(Self::Failed),
+                "RESULT_UNKNOWN" => Some(Self::Unknown),
+                "RESULT_CANCELLED" => Some(Self::Cancelled),
+                "RESULT_SUPERSEDED" => Some(Self::Superseded),
+                _ => None,
+            }
+        }
+    }
+}
+/// Regime is a session's controller-loss regime. It only rises.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum Regime {
+    Unspecified = 0,
+    /// The session behaves exactly as without this capability.
+    Legacy = 1,
+    /// As legacy, plus a silence timer whose losses are reported.
+    Observe = 2,
+    /// The session has accepted a will.
+    Enforce = 3,
+}
+impl Regime {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "REGIME_UNSPECIFIED",
+            Self::Legacy => "REGIME_LEGACY",
+            Self::Observe => "REGIME_OBSERVE",
+            Self::Enforce => "REGIME_ENFORCE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "REGIME_UNSPECIFIED" => Some(Self::Unspecified),
+            "REGIME_LEGACY" => Some(Self::Legacy),
+            "REGIME_OBSERVE" => Some(Self::Observe),
+            "REGIME_ENFORCE" => Some(Self::Enforce),
+            _ => None,
+        }
+    }
+}
+/// SessionState is a provider session's controller-loss state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SessionState {
+    Unspecified = 0,
+    /// The legacy or observe regime.
+    Legacy = 1,
+    /// Enforce: authority granted, the will armed.
+    Armed = 2,
+    /// Enforce: the controller was lost and no will call has started.
+    Lost = 3,
+    /// Enforce: a will call has started and the last has not ended.
+    Executing = 4,
+    /// Enforce: a stop was accepted.
+    Stopped = 5,
+    /// Enforce: the last will call has ended.
+    Done = 6,
+    /// Enforce: a release was accepted; terminal.
+    Released = 7,
+}
+impl SessionState {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SESSION_STATE_UNSPECIFIED",
+            Self::Legacy => "SESSION_STATE_LEGACY",
+            Self::Armed => "SESSION_STATE_ARMED",
+            Self::Lost => "SESSION_STATE_LOST",
+            Self::Executing => "SESSION_STATE_EXECUTING",
+            Self::Stopped => "SESSION_STATE_STOPPED",
+            Self::Done => "SESSION_STATE_DONE",
+            Self::Released => "SESSION_STATE_RELEASED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SESSION_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+            "SESSION_STATE_LEGACY" => Some(Self::Legacy),
+            "SESSION_STATE_ARMED" => Some(Self::Armed),
+            "SESSION_STATE_LOST" => Some(Self::Lost),
+            "SESSION_STATE_EXECUTING" => Some(Self::Executing),
+            "SESSION_STATE_STOPPED" => Some(Self::Stopped),
+            "SESSION_STATE_DONE" => Some(Self::Done),
+            "SESSION_STATE_RELEASED" => Some(Self::Released),
+            _ => None,
+        }
+    }
+}
 /// Request is the top-level client-to-provider envelope.
 /// Each request carries a unique request_id for correlation and exactly one payload.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -743,7 +1146,7 @@ pub struct Request {
     #[prost(uint64, tag = "1")]
     pub request_id: u64,
     /// The request payload. Exactly one field must be set.
-    #[prost(oneof = "request::Payload", tags = "10, 11, 12, 13, 14, 15, 16")]
+    #[prost(oneof = "request::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18")]
     pub payload: ::core::option::Option<request::Payload>,
 }
 /// Nested message and enum types in `Request`.
@@ -765,6 +1168,12 @@ pub mod request {
         GetHealth(super::GetHealthRequest),
         #[prost(message, tag = "16")]
         WaitReady(super::WaitReadyRequest),
+        /// Capability will (semantics.md); 19, 20 and 21 are kept for its
+        /// enter_stop, resume and release requests.
+        #[prost(message, tag = "17")]
+        SetWill(super::SetWillRequest),
+        #[prost(message, tag = "18")]
+        Heartbeat(super::HeartbeatRequest),
     }
 }
 /// Response is the top-level provider-to-client envelope.
@@ -779,7 +1188,7 @@ pub struct Response {
     #[prost(message, optional, tag = "2")]
     pub status: ::core::option::Option<Status>,
     /// The response payload. Present only when status.code == CODE_OK.
-    #[prost(oneof = "response::Payload", tags = "10, 11, 12, 13, 14, 15, 16")]
+    #[prost(oneof = "response::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18")]
     pub payload: ::core::option::Option<response::Payload>,
 }
 /// Nested message and enum types in `Response`.
@@ -801,5 +1210,11 @@ pub mod response {
         GetHealth(super::GetHealthResponse),
         #[prost(message, tag = "16")]
         WaitReady(super::WaitReadyResponse),
+        /// Capability will (semantics.md); 19, 20 and 21 are kept for its
+        /// enter_stop, resume and release responses.
+        #[prost(message, tag = "17")]
+        SetWill(super::SetWillResponse),
+        #[prost(message, tag = "18")]
+        Heartbeat(super::HeartbeatResponse),
     }
 }

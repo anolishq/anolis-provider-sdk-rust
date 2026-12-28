@@ -3,8 +3,8 @@
 # (markdownlint, a VitePress build, an offline link check), which has no recipe.
 
 # The anolis-protocol release the vendored proto/ tree and the harness come from.
-protocol := "1.10.0"
-protocol_sha256 := "77c8baf8b423682e2f1fda771540a24ff0cb0843a3d7540607991f662218419a"
+protocol := "1.11.0"
+protocol_sha256 := "272adb6db61210735a76dcda854a8f4ef77f3739f5b202097450088b3a43ed0d"
 release := "https://github.com/anolishq/anolis-protocol/releases/download/v" + protocol
 harness_wheel := release + "/anolis_protocol-" + protocol + "-py3-none-any.whl"
 reference := "target/debug/examples/anolis-provider-reference"

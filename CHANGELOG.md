@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The vendored protocol moves from anolis-protocol 1.10.0 to 1.11.0, which adds
+  `SetWill` and `Heartbeat` (capability `will`, provisional). The SDK does not
+  offer the capability: it answers both `CODE_UNIMPLEMENTED`. It used to answer
+  them `CODE_INVALID_ARGUMENT`, as requests with no payload.
+- The conformance manifest names a `[deadline_probe]`, so the harness checks
+  that a call with an expired deadline changes nothing. The harness's `will`
+  tests are listed in `scripts/conformance.py` as expected skips.
+
 ## [0.1.2] — 2026-12-19
 
 ### Added

@@ -3,3 +3,10 @@
 provider_name = "anolis-provider-reference"
 has_mock_devices = true
 conformance_level = 2
+
+# The §8.4 expired-deadline probe: set_step changes step, which starts at 1.
+[deadline_probe]
+device = "counter0"
+function = "set_step"
+signal = "step"
+args = { step = 5 }
