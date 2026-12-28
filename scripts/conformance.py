@@ -19,7 +19,28 @@ REPO = Path(__file__).resolve().parents[1]
 
 # A skip not listed here fails the run. List one only with the reason the
 # harness cannot exercise it on this provider.
-EXPECTED_SKIPS: dict[str, str] = {}
+# The Rust SDK does not offer capability will (semantics §13) yet, so the
+# manifest does not list it and the harness skips its tests.
+_NO_WILL = "the Rust SDK does not offer capability will"
+
+EXPECTED_SKIPS: dict[str, str] = {
+    "test_will_hello_advertises_supports_will": _NO_WILL,
+    "test_will_set_will_observe_accepted": _NO_WILL,
+    "test_will_set_will_repeat_accepted": _NO_WILL,
+    "test_will_set_will_observe_with_calls_refused": _NO_WILL,
+    "test_will_set_will_enforce_refused_in_stage_1": _NO_WILL,
+    "test_will_set_will_regime_not_sent_refused[REGIME_LEGACY]": _NO_WILL,
+    "test_will_set_will_regime_not_sent_refused[REGIME_UNSPECIFIED]": _NO_WILL,
+    "test_will_set_will_lower_regime_refused": _NO_WILL,
+    "test_will_set_will_lower_generation_refused": _NO_WILL,
+    "test_will_set_will_same_generation_different_will_refused": _NO_WILL,
+    "test_will_new_generation_restarts_silence": _NO_WILL,
+    "test_will_repeat_set_will_does_not_restart_silence": _NO_WILL,
+    "test_will_heartbeat_in_legacy": _NO_WILL,
+    "test_will_heartbeat_in_observe": _NO_WILL,
+    "test_will_observe_silence_reported_once": _NO_WILL,
+    "test_will_observe_second_silence_is_episode_2": _NO_WILL,
+}
 
 
 def main() -> int:

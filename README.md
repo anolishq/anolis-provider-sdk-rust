@@ -4,9 +4,10 @@ A Rust SDK for writing [Anolis Device Provider Protocol](https://github.com/anol
 (ADPP) device providers.
 
 > **Status: v0.1.2.** The SDK core and a synthetic reference provider
-> pass the anolis-protocol v1.10.0 conformance harness at level 2
-> with no failures and no skips, locally (`just test`) and in CI on x86_64
-> and arm64.
+> pass the anolis-protocol v1.11.0 conformance harness at level 2
+> with no failures, locally (`just test`) and in CI on x86_64 and arm64. The
+> harness skips only the tests of the optional capability `will`, which the
+> SDK does not offer yet.
 
 Declare each device type once as data, implement `Provider`, and end the
 binary with `run`. The SDK speaks ADPP v1 over framed stdio and implements the
@@ -59,7 +60,7 @@ just test    # unit and integration tests, then the conformance harness
 ```
 
 The protocol bindings in `src/proto/` are generated from `proto/`, which is
-vendored from the anolis-protocol v1.10.0 release; `just gen` regenerates them
+vendored from the anolis-protocol v1.11.0 release; `just gen` regenerates them
 and `just proto-check` compares `proto/` with that release.
 
 ## License

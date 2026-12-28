@@ -231,17 +231,19 @@ removal:**
 The anolis-protocol harness is the oracle: a provider is conformant when it
 passes. Copy `config/conformance.toml`, `config/conformance.yaml` and
 `scripts/conformance.py` from this repository, point them at your provider,
-and run:
+and run them. In `conformance.toml`, point `[deadline_probe]` at a function of
+yours that changes a signal. If you have none, remove it and list the test it
+skips in `EXPECTED_SKIPS` in `conformance.py`.
 
 ```bash
 python3 -m venv .harness
-.harness/bin/pip install "anolis-protocol[conformance] @ https://github.com/anolishq/anolis-protocol/releases/download/v1.10.0/anolis_protocol-1.10.0-py3-none-any.whl"
+.harness/bin/pip install "anolis-protocol[conformance] @ https://github.com/anolishq/anolis-protocol/releases/download/v1.11.0/anolis_protocol-1.11.0-py3-none-any.whl"
 cargo build --release
 python3 scripts/conformance.py target/release/<your-provider> .harness/bin/anolis-adpp-conformance
 ```
 
-The harness cannot see everything. It checks the status a call returns, not
-whether the call moved anything, so test the behaviour of your own functions
+The harness cannot see everything. Beyond the deadline probe, it checks the
+status a call returns, not whether the call moved anything, so test the behaviour of your own functions
 in your own tests. `Args` can be built there from name and value pairs,
 `Args::from_iter([("on", Value::from(true))])`; the SDK does not validate
 arguments built that way, so pass what the declaration allows.

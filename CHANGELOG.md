@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking** for code that matches on `proto::request::Payload` or
+  `proto::response::Payload` without a wildcard arm: both gain `SetWill` and
+  `Heartbeat`. The vendored protocol moves from anolis-protocol 1.10.0 to
+  1.11.0, which adds them (capability `will`, provisional).
+- The SDK does not offer capability `will`. It answers both requests
+  `CODE_UNIMPLEMENTED`, or `CODE_FAILED_PRECONDITION` before Hello. It used to
+  answer them `CODE_INVALID_ARGUMENT`, as requests with no payload.
+- The conformance manifest names a `[deadline_probe]`, so the harness checks
+  that a call with an expired deadline changes nothing. The harness's `will`
+  tests are listed in `scripts/conformance.py` as expected skips.
+
 ## [0.1.2] — 2026-12-19
 
 ### Added

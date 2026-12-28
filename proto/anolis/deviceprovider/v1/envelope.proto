@@ -9,6 +9,7 @@ import "anolis/deviceprovider/v1/inventory.proto";
 import "anolis/deviceprovider/v1/readiness.proto";
 import "anolis/deviceprovider/v1/status.proto";
 import "anolis/deviceprovider/v1/telemetry.proto";
+import "anolis/deviceprovider/v1/will.proto";
 
 // Request is the top-level client-to-provider envelope.
 // Each request carries a unique request_id for correlation and exactly one payload.
@@ -25,6 +26,10 @@ message Request {
     CallRequest call = 14;
     GetHealthRequest get_health = 15;
     WaitReadyRequest wait_ready = 16;
+    // Capability will (semantics.md); 19, 20 and 21 are kept for its
+    // enter_stop, resume and release requests.
+    SetWillRequest set_will = 17;
+    HeartbeatRequest heartbeat = 18;
   }
 }
 
@@ -46,5 +51,9 @@ message Response {
     CallResponse call = 14;
     GetHealthResponse get_health = 15;
     WaitReadyResponse wait_ready = 16;
+    // Capability will (semantics.md); 19, 20 and 21 are kept for its
+    // enter_stop, resume and release responses.
+    SetWillResponse set_will = 17;
+    HeartbeatResponse heartbeat = 18;
   }
 }

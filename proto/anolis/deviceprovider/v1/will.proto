@@ -1,0 +1,175 @@
+syntax = "proto3";
+
+package anolis.deviceprovider.v1;
+
+import "anolis/deviceprovider/v1/call.proto";
+import "anolis/deviceprovider/v1/status.proto";
+import "google/protobuf/timestamp.proto";
+
+// Controller-loss messages (the will), capability `will` in semantics.md.
+// A provider takes these on only when it advertises Hello metadata
+// supports_will="true". Field numbers are final. The behaviour they carry is
+// provisional until controller-loss stage 2 (anolishq/anolis#985).
+
+// SetWillRequest installs the session's will and raises its regime.
+message SetWillRequest {
+  // Chosen by the runtime; never falls on a session.
+  uint64 generation = 1;
+  // 0: no heartbeat. The will runs only on EOF without a release, and a
+  // SIGTERM waits for stdin with no time limit.
+  uint32 heartbeat_timeout_ms = 2;
+  // Run in order. Delays do not decrease along the list.
+  repeated WillCall calls = 3;
+  // OBSERVE: silence is timed and reported, nothing else. ENFORCE: the will
+  // is armed. LEGACY is not sent: it is where every session starts.
+  Regime regime = 4;
+}
+
+// Regime is a session's controller-loss regime. It only rises.
+enum Regime {
+  REGIME_UNSPECIFIED = 0;
+  // The session behaves exactly as without this capability.
+  REGIME_LEGACY = 1;
+  // As legacy, plus a silence timer whose losses are reported.
+  REGIME_OBSERVE = 2;
+  // The session has accepted a will.
+  REGIME_ENFORCE = 3;
+}
+
+// WillCall is one call of a will or a stop plan.
+message WillCall {
+  // Time from the start of the episode to this call. 0 runs it at once.
+  uint32 delay_ms = 1;
+  // Time after which the call's outcome is reported unknown. The runtime
+  // always sets it.
+  uint32 budget_ms = 2;
+  // `deadline` and `idempotency_key` must be unset.
+  CallRequest call = 3;
+}
+
+// SetWillResponse acknowledges an accepted SetWillRequest.
+message SetWillResponse {}
+
+// HeartbeatRequest tells the provider its controller is making progress.
+message HeartbeatRequest {}
+
+// HeartbeatResponse reports the session's controller-loss state.
+message HeartbeatResponse {
+  // The session's state. SESSION_STATE_LEGACY in the legacy and observe
+  // regimes.
+  SessionState state = 1;
+  // The session's regime.
+  Regime regime = 2;
+  // The generation of the last accepted SetWillRequest; 0 before one.
+  uint64 generation = 3;
+  // The newest revision of the open episode, or of an observe-regime loss.
+  EpisodeReport report = 4;
+  // The provider's stop revision when this reply was made.
+  uint64 stop_revision = 5;
+  // Set while a hold pauses every write.
+  bool held = 6;
+}
+
+// SessionState is a provider session's controller-loss state.
+enum SessionState {
+  SESSION_STATE_UNSPECIFIED = 0;
+  // The legacy or observe regime.
+  SESSION_STATE_LEGACY = 1;
+  // Enforce: authority granted, the will armed.
+  SESSION_STATE_ARMED = 2;
+  // Enforce: the controller was lost and no will call has started.
+  SESSION_STATE_LOST = 3;
+  // Enforce: a will call has started and the last has not ended.
+  SESSION_STATE_EXECUTING = 4;
+  // Enforce: a stop was accepted.
+  SESSION_STATE_STOPPED = 5;
+  // Enforce: the last will call has ended.
+  SESSION_STATE_DONE = 6;
+  // Enforce: a release was accepted; terminal.
+  SESSION_STATE_RELEASED = 7;
+}
+
+// EpisodeReport describes one controller-loss episode.
+message EpisodeReport {
+  // Counts episodes on this session, from 1.
+  uint64 episode = 1;
+  // The generation of the will in force when the episode began.
+  uint64 generation = 2;
+
+  // Cause is what began the episode.
+  enum Cause {
+    CAUSE_UNSPECIFIED = 0;
+    // No heartbeat arrived within heartbeat_timeout_ms.
+    CAUSE_HEARTBEAT_SILENCE = 1;
+    // stdin ended without a release.
+    CAUSE_EOF_WITHOUT_RELEASE = 2;
+    // After SIGTERM, neither a release nor EOF arrived in time.
+    CAUSE_SIGTERM_WAIT_EXPIRED = 3;
+    // A stop was accepted.
+    CAUSE_STOP = 4;
+  }
+  // What began the episode.
+  Cause cause = 3;
+
+  // Disposition is how far the episode has run.
+  enum Disposition {
+    DISPOSITION_UNSPECIFIED = 0;
+    // The loss ended before any call started.
+    DISPOSITION_CANCELLED = 1;
+    // Calls ran or may still run.
+    DISPOSITION_EXECUTING = 2;
+    // Every call has a final result and no handler runs.
+    DISPOSITION_TERMINAL = 3;
+  }
+  // How far the episode has run.
+  Disposition disposition = 4;
+  // Rises with each change to the report; the newest replaces the others.
+  uint64 revision = 5;
+  // For people and telemetry; `episode` identifies it.
+  google.protobuf.Timestamp started_at = 6;
+  // One entry per will or stop call of the episode.
+  repeated CallOutcome outcomes = 7;
+}
+
+// CallOutcome reports one will or stop call of an episode.
+message CallOutcome {
+  // Source is which list a call came from.
+  enum Source {
+    SOURCE_UNSPECIFIED = 0;
+    // The will.
+    SOURCE_WILL = 1;
+    // A stop plan.
+    SOURCE_STOP = 2;
+  }
+  // Which list, and the call's position in it.
+  Source source = 1;
+  // For SOURCE_STOP, the stop it came in; the index is within that stop.
+  uint64 stop_id = 7;
+  // The call's position in its list.
+  uint32 index = 2;
+
+  // Result is what is known of the call.
+  enum Result {
+    RESULT_UNSPECIFIED = 0;
+    // Not started.
+    RESULT_PENDING = 1;
+    // The call returned CODE_OK; not that the device reached a state.
+    RESULT_COMPLETED = 2;
+    // The call returned an error; see status.
+    RESULT_FAILED = 3;
+    // It outran its budget, or the provider ended.
+    RESULT_UNKNOWN = 4;
+    // A heartbeat returned before it started.
+    RESULT_CANCELLED = 5;
+    // A stop came first.
+    RESULT_SUPERSEDED = 6;
+  }
+  // What is known of the call.
+  Result result = 3;
+  // True while the call's handler is still running.
+  bool running = 4;
+  // The call's status, when it returned.
+  Status status = 5;
+  // When the call started.
+  google.protobuf.Timestamp ran_at = 6;
+}

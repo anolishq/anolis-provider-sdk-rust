@@ -131,6 +131,10 @@ impl<P: Provider> Session<P> {
             Some(other) if !self.hello_done => {
                 Err(fail(StatusCode::FailedPrecondition, format!("{} before Hello; send Hello first", kind(&other))))
             }
+            // semantics.md §13: capability will, which this SDK does not offer.
+            Some(other @ (Req::SetWill(_) | Req::Heartbeat(_))) => {
+                Err(fail(StatusCode::Unimplemented, format!("{} is not supported", kind(&other))))
+            }
             Some(other) => {
                 let name = kind(&other);
                 // A panic in the provider is a bug in it; it must not take the session down.
@@ -166,7 +170,9 @@ impl<P: Provider> Session<P> {
         };
         self.ensure_started(budget);
         match request {
-            Req::Hello(_) => unreachable!("Hello is answered before dispatch"),
+            Req::Hello(_) | Req::SetWill(_) | Req::Heartbeat(_) => {
+                unreachable!("{} is answered before dispatch", kind(&request))
+            }
             Req::WaitReady(_) => Ok(Resp::WaitReady(self.wait_ready())),
             Req::ListDevices(r) => Ok(Resp::ListDevices(self.list_devices(&r))),
             Req::DescribeDevice(r) => self.describe_device(&r).map(Resp::DescribeDevice),
@@ -471,6 +477,8 @@ fn kind(request: &Req) -> &'static str {
         Req::Call(_) => "call",
         Req::GetHealth(_) => "get_health",
         Req::WaitReady(_) => "wait_ready",
+        Req::SetWill(_) => "set_will",
+        Req::Heartbeat(_) => "heartbeat",
     }
 }
 
