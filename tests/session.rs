@@ -283,6 +283,8 @@ fn set_will_and_heartbeat_are_unimplemented_and_start_nothing() {
     let mut s = session();
     for payload in [Req::SetWill(proto::SetWillRequest::default()), Req::Heartbeat(proto::HeartbeatRequest::default())]
     {
+        let mut before_hello = Session::new(Toy::new(Config::default()).unwrap(), Config::default());
+        assert_eq!(code(&before_hello.handle(request(payload.clone()))), Code::FailedPrecondition);
         assert_eq!(code(&s.handle(request(payload))), Code::Unimplemented);
     }
     assert_eq!(s.provider().starts, 0);

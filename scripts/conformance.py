@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parents[1]
 # A skip not listed here fails the run. List one only with the reason the
 # harness cannot exercise it on this provider.
 # The Rust SDK does not offer capability will (semantics §13) yet, so the
-# harness skips its tests.
+# manifest does not list it and the harness skips its tests.
 _NO_WILL = "the Rust SDK does not offer capability will"
 
 EXPECTED_SKIPS: dict[str, str] = {

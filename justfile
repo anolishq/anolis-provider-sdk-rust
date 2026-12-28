@@ -16,7 +16,7 @@ default:
 # Install the toolchain components and the conformance harness
 setup:
     rustup component add rustfmt clippy
-    test -x .harness/bin/anolis-adpp-conformance || (python3 -m venv .harness && .harness/bin/pip install -q "anolis-protocol[conformance] @ {{harness_wheel}}")
+    test "$(cat .harness/wheel 2>/dev/null)" = "{{harness_wheel}}" || (python3 -m venv --clear .harness && .harness/bin/pip install -q "anolis-protocol[conformance] @ {{harness_wheel}}" && echo "{{harness_wheel}}" > .harness/wheel)
 
 # Format the code
 fmt:
